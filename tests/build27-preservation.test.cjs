@@ -15,10 +15,15 @@ const accepted={
   "assets/publisher/contrast.mjs": "2f380d094f5e3554dc28d5f462edb985f8edfb329dbe4b27444864db3e4cef73",
   "experience.js": "7d338d0edb92b6e99dfac0dd6b79e26a7e16e8fe140e3182b895d5aa94ae70b4"
 };
-// Exact reviewed Report #220 update-safety additions. No historical hash is changed.
+// Exact Report #220 update-safety additions and Report #252 save-before-Publisher fix.
+// No historical hash is changed.
 // Everything outside these mandatory single-occurrence blocks remains fingerprinted.
 const approvedUpdateChanges = {
   "assets/creator/ui.mjs": [
+    [
+      "button('Open PDF Publisher (Beta)',async()=>{await save();location.href=",
+      "button('Open PDF Publisher (Beta)',()=>{location.href="
+    ],
     [
       "\nwindow.StudioUpdateSafety?.register('creator',async()=>{if(busy)return false;await save();await chain;return !dirty&&!busy&&!pendingImages.size;});\n",
       ""
