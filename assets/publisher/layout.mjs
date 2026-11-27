@@ -1,4 +1,5 @@
 import {chartTextContrast} from './contrast.mjs';
+import {graphContentChecks} from '../creator/publication-readiness.mjs';
 import {validateSnapshot,review,numbered,digest,jsonBytes} from '../creator/model.mjs';
 export const TEMPLATE='graph-classic/1.0.0', RENDERER='studio-publisher/0.1.1';
 export const MAX_BYTES=18000000;
@@ -17,13 +18,11 @@ export async function preflight(s,records,options,coverage){
  if(d.type!=='graph')errors.push('Choose a Graph / Colorwork snapshot for this first template.');
  if(!PAGE[options.paper])errors.push('Choose Letter or A4 paper.');if(!validFilename(options.filename))errors.push('Use a PDF filename without paths, reserved names, or special file characters.');
  if(!options.confirmed)errors.push('Confirm the frozen text, chart directions, legend and author-provided colorwork information.');
- if(d.meta.designer.length>120)errors.push('Shorten the designer name to 120 characters for the publication header and footer.');if(!d.meta.designer.trim())errors.push('Add the designer name to a new reviewed snapshot.');if(!d.meta.description.trim())errors.push('Add a pattern description to a new reviewed snapshot.');
- if(!d.pieces.some(p=>p.sections.some(sec=>sec.steps.length)))errors.push('Add written instructions and freeze a new reviewed snapshot.');
- const c=d.chart;if(c){if(await digest(jsonBytes({data:c.data,yarn:c.yarn}))!==c.fingerprint)errors.push('The reviewed chart fingerprint does not match its content.');if(!['ltr','rtl'].includes(c.data.workDirection?.first)||typeof c.data.workDirection?.alternate!=='boolean')errors.push('Review chart row directions and freeze a new snapshot.');if(c.data.palette.some(p=>!p.symbol.trim()||p.symbol.length>2))errors.push('Use one or two readable characters for each chart symbol before freezing.');if(new Set(c.data.palette.map(p=>p.symbol)).size!==c.data.palette.length)errors.push('Give each chart color a distinct symbol before freezing.');}
+ const content=await graphContentChecks(d);errors.push(...content.errors.map(issue=>issue.message));
  const selected=options.photos||[];if(d.images.filter(i=>selected.includes(i.id)).reduce((n,i)=>n+i.size,0)>50*1024*1024)errors.push('Selected authoring masters exceed 50 MiB. Select fewer photographs.');if(new Set(selected).size!==selected.length||selected.some(id=>!d.images.some(i=>i.id===id)))errors.push('Select photographs belonging to this frozen snapshot only.');if(selected.length>20)errors.push('Select at most 20 publication photographs.');if(options.cover&&!selected.includes(options.cover))errors.push('Select the cover photograph for publication as well.');
  for(const id of selected){const desc=d.images.find(i=>i.id===id),rec=records.find(i=>i.descriptor.id===id);if(!desc||!rec)continue;if(await digest(await rec.blob.arrayBuffer())!==desc.hash||rec.blob.size!==desc.size)errors.push('A selected photograph failed its integrity check. Restore a complete backup.');if(Math.min(desc.width/6.5,desc.height/4.0)<150)warnings.push('A selected photograph may print softly at large size. Review the preview; a full-resolution original may not be stored.');}
  const supported=new Set(coverage),unsupported=[...new Set([...publicationText(d)].filter(ch=>!['\n','\r','\t'].includes(ch)&&!supported.has(ch.codePointAt(0))))];if(unsupported.length)errors.push('The embedded font cannot print these characters: '+unsupported.slice(0,20).join(' ')+' . Edit the author text or use a future approved font pack.');
- if(d.chart?.data.rows*d.chart?.data.cols>15000)warnings.push('This large chart will be tiled across multiple numbered pages. Print at Actual size.');
+ warnings.push(...content.warnings.map(issue=>issue.message));
  recommendations.push('Review and test crochet the pattern. Automatic checks do not certify fit, crochet feasibility, or commercial rights.');
  return {errors:[...new Set(errors)],warnings:[...new Set(warnings)],recommendations};
 }

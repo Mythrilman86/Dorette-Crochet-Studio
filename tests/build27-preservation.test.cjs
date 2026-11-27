@@ -52,7 +52,60 @@ const approvedUpdateChanges = {
     ]
   ]
 };
+// Exact Report #254 guidance changes; original historical fingerprints remain unchanged.
+const approvedReadinessChanges = {
+  "assets/creator/ui.mjs": [
+    [
+      "import {prepareImage} from './optimize.mjs';\nimport {assessReadiness,renderReadiness} from './publication-readiness.mjs';",
+      "import {prepareImage} from './optimize.mjs';"
+    ],
+    [
+      "function changed(){$('reviewResults').textContent='Draft changed. Check draft & publication readiness again before relying on earlier guidance.';generation++;",
+      "function changed(){generation++;"
+    ],
+    [
+      "function render(){if(!draft)return;$('reviewResults').textContent='Check this editable draft before freezing the version you want to publish.';",
+      "function render(){if(!draft)return;"
+    ],
+    [
+      "$('metadata').replaceChildren(...META.map(k=>{const field=k==='terminology'?select(labels[k],draft.meta[k],[['US','US'],['UK','UK']],v=>{draft.meta[k]=v;changed();}):input(labels[k],draft.meta[k],v=>{draft.meta[k]=v;changed();},!['title','designer','difficulty','hooks'].includes(k));field.querySelector('input,select,textarea').id='creator-meta-'+k;return field;}))",
+      "$('metadata').replaceChildren(...META.map(k=>k==='terminology'?select(labels[k],draft.meta[k],[['US','US'],['UK','UK']],v=>{draft.meta[k]=v;changed();}):input(labels[k],draft.meta[k],v=>{draft.meta[k]=v;changed();},!['title','designer','difficulty','hooks'].includes(k))))"
+    ],
+    [
+      "const b=await bundle(),result=await assessReadiness(draft,new Set(b.images.map(i=>i.descriptor.id)));renderReadiness(result,$('reviewResults')); ",
+      "const b=await bundle(),result=review(draft,new Set(b.images.map(i=>i.descriptor.id)));$('reviewResults').replaceChildren(el('h3','Errors'),...result.errors.map(t=>el('p',t)),el('h3','Suggestions / author review'),...result.suggestions.map(t=>el('p',t)),el('p',result.notice));"
+    ]
+  ],
+  "pattern-creator.html": [
+    [
+      "Check draft &amp; publication readiness</button>",
+      "Check draft structure</button>"
+    ],
+    [
+      "<div id=\"reviewResults\" role=\"status\" aria-live=\"polite\" aria-atomic=\"true\"></div>",
+      "<div id=\"reviewResults\" role=\"status\"></div>"
+    ]
+  ],
+  "assets/publisher/layout.mjs": [
+    [
+      "import {chartTextContrast} from './contrast.mjs';\nimport {graphContentChecks} from '../creator/publication-readiness.mjs';",
+      "import {chartTextContrast} from './contrast.mjs';"
+    ],
+    [
+      " const content=await graphContentChecks(d);errors.push(...content.errors.map(issue=>issue.message));\n",
+      " if(d.meta.designer.length>120)errors.push('Shorten the designer name to 120 characters for the publication header and footer.');if(!d.meta.designer.trim())errors.push('Add the designer name to a new reviewed snapshot.');if(!d.meta.description.trim())errors.push('Add a pattern description to a new reviewed snapshot.');\n if(!d.pieces.some(p=>p.sections.some(sec=>sec.steps.length)))errors.push('Add written instructions and freeze a new reviewed snapshot.');\n const c=d.chart;if(c){if(await digest(jsonBytes({data:c.data,yarn:c.yarn}))!==c.fingerprint)errors.push('The reviewed chart fingerprint does not match its content.');if(!['ltr','rtl'].includes(c.data.workDirection?.first)||typeof c.data.workDirection?.alternate!=='boolean')errors.push('Review chart row directions and freeze a new snapshot.');if(c.data.palette.some(p=>!p.symbol.trim()||p.symbol.length>2))errors.push('Use one or two readable characters for each chart symbol before freezing.');if(new Set(c.data.palette.map(p=>p.symbol)).size!==c.data.palette.length)errors.push('Give each chart color a distinct symbol before freezing.');}\n"
+    ],
+    [
+      " warnings.push(...content.warnings.map(issue=>issue.message));",
+      " if(d.chart?.data.rows*d.chart?.data.cols>15000)warnings.push('This large chart will be tiled across multiple numbered pages. Print at Actual size.');"
+    ]
+  ]
+};
 function normalizeApprovedUpdates(file, content) {
+  for (const [current, previous] of approvedReadinessChanges[file] || []) {
+    assert.equal(content.split(current).length - 1, 1, file + ': readiness block must occur exactly once');
+    content = content.replace(current, previous);
+  }
   for (const [current, previous] of approvedUpdateChanges[file] || []) {
     assert.equal(content.split(current).length - 1, 1,
       file + ': approved update-safety block must occur exactly once');
@@ -81,5 +134,14 @@ test('normalization retains every byte outside the approved blocks', () => {
     const changed = normalizeApprovedUpdates(file, content + '// unapproved unrelated change\n');
     assert.notEqual(crypto.createHash('sha256').update(changed).digest('hex'),
       crypto.createHash('sha256').update(baseline).digest('hex'), file);
+  }
+});
+
+test('readiness normalization rejects missing, altered and duplicated guidance blocks', () => {
+  for (const [file, edits] of Object.entries(approvedReadinessChanges)) {
+    const content=fs.readFileSync(path.join(__dirname,'..',file),'utf8').replaceAll('\r\n','\n');
+    for (const [current] of edits) for (const replacement of ['',current+current,current.replace(/[^\s]/,'!')]) {
+      assert.throws(()=>normalizeApprovedUpdates(file,content.replace(current,replacement)),/exactly once/,file);
+    }
   }
 });
