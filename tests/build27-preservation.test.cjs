@@ -101,7 +101,73 @@ const approvedReadinessChanges = {
     ]
   ]
 };
+// Exact Report #256 presentation-only Publisher recovery additions.
+const approvedPublisherRecoveryChanges = {
+  "assets/publisher/ui.mjs": [
+    [
+      "import {sanitizePhoto} from './images.mjs';\nimport {renderPreflight,renderFailure} from './recovery.mjs';",
+      "import {sanitizePhoto} from './images.mjs';"
+    ],
+    [
+      "function messages(result){renderPreflight(result,$('preflight'));}",
+      "function messages(result){$('preflight').replaceChildren();for(const [key,title]of [['errors','Correct before exporting'],['warnings','Warnings'],['recommendations','Author review']])if(result[key].length){$('preflight').append(el('h3',title));for(const message of result[key]){const p=el('p',message);p.className=key==='errors'?'error':key==='warnings'?'warning':'';$('preflight').append(p);}}}"
+    ],
+    [
+      "function invalidate(){$('preflight').replaceChildren();$('recovery').replaceChildren();$('exportStatus').className='';job++;",
+      "function invalidate(){job++;"
+    ],
+    [
+      "$('exportStatus').className='error';renderFailure(e.message,$('recovery'));}}finally",
+      "$('exportStatus').className='error';}}finally"
+    ],
+    [
+      "}catch(e){$('snapshotSummary').textContent=e.message;renderFailure(e.message,$('recovery'));}})();",
+      "}catch(e){$('snapshotSummary').textContent=e.message;}})();"
+    ]
+  ]
+};
+// Exact Report #258 late-cancellation guards/cleanup; historical fingerprints stay unchanged.
+const approvedLateCancellationChanges = {
+  "assets/publisher/ui.mjs": [
+    [
+      "job++;previewTask?.cancel();previewTask=null;cancelGeneration?.();",
+      "job++;cancelGeneration?.();"
+    ],
+    [
+      "async function abandonPreview(task){await task.destroy();if(loadingTask===task){loadingTask=null;pdf=null;$('previousPage').disabled=$('nextPage').disabled=true;}}\nasync function renderPage(token=job){if(!pdf)return;previewTask?.cancel();const currentPdf=pdf,currentPage=page,p=await currentPdf.getPage(currentPage);if(token!==job)return;const viewport=p.getViewport({scale:1.25}),canvas=$('pdfPreview');canvas.width=viewport.width;canvas.height=viewport.height;const task=p.render({canvasContext:canvas.getContext('2d'),viewport});previewTask=task;try{await task.promise;}catch(e){if(e.name!=='RenderingCancelledException')throw e;return;}if(token!==job)return;const text=await p.getTextContent();if(token!==job)return;$('pageText').textContent=text.items.map(x=>x.str+(x.hasEOL?'\\n':' ')).join('');$('pageNumber').textContent=currentPage+' / '+currentPdf.numPages;$('previousPage').disabled=currentPage===1;$('nextPage').disabled=currentPage===currentPdf.numPages;}",
+      "async function renderPage(){if(!pdf)return;previewTask?.cancel();const p=await pdf.getPage(page),viewport=p.getViewport({scale:1.25}),canvas=$('pdfPreview');canvas.width=viewport.width;canvas.height=viewport.height;previewTask=p.render({canvasContext:canvas.getContext('2d'),viewport});try{await previewTask.promise;}catch(e){if(e.name!=='RenderingCancelledException')throw e;return;}const text=await p.getTextContent();$('pageText').textContent=text.items.map(x=>x.str+(x.hasEOL?'\\n':' ')).join('');$('pageNumber').textContent=page+' / '+pdf.numPages;$('previousPage').disabled=page===1;$('nextPage').disabled=page===pdf.numPages;}"
+    ],
+    [
+      "const check=await preflight(snapshot,records,options,coverage);if(job!==token)return;messages(check);",
+      "const check=await preflight(snapshot,records,options,coverage);messages(check);"
+    ],
+    [
+      "const next=await nextTask.promise;if(job!==token){await abandonPreview(nextTask);return;}",
+      "const next=await nextTask.promise;if(job!==token){await nextTask.destroy();return;}"
+    ],
+    [
+      "const previousTask=loadingTask;loadingTask=null;pdf=null;await previousTask?.destroy();if(job!==token){await abandonPreview(nextTask);return;}loadingTask=nextTask;",
+      "await loadingTask?.destroy();loadingTask=nextTask;"
+    ],
+    [
+      "page=1;await renderPage(token);if(job!==token){await abandonPreview(nextTask);return;}const receipt=",
+      "page=1;await renderPage();const receipt="
+    ],
+    [
+      "outputSha256:await digest(bytes)};if(job!==token){await abandonPreview(nextTask);return;}artifact={bytes,receipt};",
+      "outputSha256:await digest(bytes)};artifact={bytes,receipt};"
+    ]
+  ]
+};
 function normalizeApprovedUpdates(file, content) {
+  for (const [current, previous] of approvedLateCancellationChanges[file] || []) {
+    assert.equal(content.split(current).length - 1, 1, file + ': late-cancellation block must occur exactly once');
+    content = content.replace(current, previous);
+  }
+  for (const [current, previous] of approvedPublisherRecoveryChanges[file] || []) {
+    assert.equal(content.split(current).length - 1, 1, file + ': Publisher recovery block must occur exactly once');
+    content = content.replace(current, previous);
+  }
   for (const [current, previous] of approvedReadinessChanges[file] || []) {
     assert.equal(content.split(current).length - 1, 1, file + ': readiness block must occur exactly once');
     content = content.replace(current, previous);
@@ -143,5 +209,19 @@ test('readiness normalization rejects missing, altered and duplicated guidance b
     for (const [current] of edits) for (const replacement of ['',current+current,current.replace(/[^\s]/,'!')]) {
       assert.throws(()=>normalizeApprovedUpdates(file,content.replace(current,replacement)),/exactly once/,file);
     }
+  }
+});
+
+test('Publisher recovery normalization rejects missing, changed and duplicated presentation blocks',()=>{
+  for(const [file,edits]of Object.entries(approvedPublisherRecoveryChanges)){
+    const content=fs.readFileSync(path.join(__dirname,'..',file),'utf8').replaceAll('\r\n','\n');
+    for(const [current]of edits)for(const replacement of ['',current+current,current.replace(/[^\s]/,'!')])assert.throws(()=>normalizeApprovedUpdates(file,content.replace(current,replacement)),/exactly once/,file);
+  }
+});
+
+test('late-cancellation normalization rejects missing, altered and duplicated guard blocks',()=>{
+  for(const [file,edits]of Object.entries(approvedLateCancellationChanges)){
+    const content=fs.readFileSync(path.join(__dirname,'..',file),'utf8').replaceAll('\r\n','\n');
+    for(const [current]of edits)for(const replacement of ['',current+current,current.replace(/[^\s]/,'!')])assert.throws(()=>normalizeApprovedUpdates(file,content.replace(current,replacement)),/exactly once/,file);
   }
 });
