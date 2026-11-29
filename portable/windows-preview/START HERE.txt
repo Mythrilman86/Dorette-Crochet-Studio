@@ -1,5 +1,9 @@
 DEE'S CROCHET STUDIO - WINDOWS
-Version 2.7.2 — Windows and website update improvements.
+Version 2.8.0 — UNPUBLISHED RELEASE CANDIDATE.
+Creator/Publisher Beta improvements and Garment/Wearable Classic PDFs.
+Do not replace a real installation during candidate preparation.
+Already updater-enabled v2.7.2 may use a later separately authorized ordinary
+release through Save & Update; GitHub prereleases are not offered by the updater.
 The Android application remains a separate v2.7.1/code34 release.
 
 BEFORE YOU START
