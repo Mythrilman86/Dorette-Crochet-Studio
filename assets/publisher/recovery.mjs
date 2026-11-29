@@ -3,6 +3,10 @@ const local=(target,help)=>({kind:'publisher',target,help});
 const creator=help=>({kind:'creator',help:help+' Open the relevant saved draft, correct it and explicitly freeze a NEW reviewed snapshot. Existing snapshots are not edited.',href:'./pattern-creator.html#review'});
 const restore=help=>({kind:'recovery',help:help+' Keep this Publisher window open. Use a complete .deepattern backup/recovery copy in Creator; verify the restored content before deliberately choosing a snapshot. Nothing is repaired automatically.',href:'./pattern-creator.html#backups'});
 const messages={
+ 'Confirm the frozen garment sizes, measurements, materials, instructions, counts, assembly, selected photos and optional chart.':local('confirmed','Review the frozen garment content and selected photos, then confirm only if you agree. Fit and arithmetic require author review.'),
+ 'Choose a Graph / Colorwork or Garment / Wearable snapshot. Amigurumi publication is not supported.':creator('Choose a reviewed Graph / Colorwork or Garment / Wearable snapshot. Amigurumi is not supported; no conversion is performed.'),
+ 'An authoring photograph failed its integrity check. Restore a complete backup, even if the photo is not selected.':restore('A frozen authoring photo is missing or corrupt. Unchecking it cannot waive authoring integrity.'),
+ 'Rendered template identity mismatch. No export was accepted.':restore('The rendering identity did not match the selected snapshot. Retain the backup and report this failure; no export was accepted.'),
  'Use a PDF filename without paths, reserved names, or special file characters.':local('filename','Edit PDF filename, then check and preview again. Your other options stay selected.'),
  'Choose Letter or A4 paper.':local('paper','Choose US Letter or A4 in Paper size, then check again.'),
  'Confirm the frozen text, chart directions, legend and author-provided colorwork information.':local('confirmed','Review the selected frozen content, then use the publication confirmation checkbox only if you agree.'),

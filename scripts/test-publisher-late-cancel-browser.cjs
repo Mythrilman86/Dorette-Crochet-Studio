@@ -1,6 +1,7 @@
 // Deterministic served-only gates around real Publisher operations. No runtime hooks ship.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const {chromium}=require('playwright'),root=path.resolve(__dirname,'..'),out=path.resolve(process.env.STUDIO_TEST_OUTPUT||'publication-test-output');fs.mkdirSync(out,{recursive:true});
+const garment=process.env.STUDIO_TEST_FAMILY==='garment';
 const reproducing=process.env.STUDIO_EXPECT_CANCELLATION_RACE==='1';
 function instrument(source){
  const replacements=[
@@ -33,7 +34,7 @@ const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://lo
   };
  });
  await page.goto(base+'/pattern-creator.html');await page.waitForFunction(()=>document.querySelector('#saveState').textContent.includes('ready'));
- const seed=await page.evaluate(async()=>{const {syntheticPublication}=await import('./scripts/publisher-fixture.mjs'),{openCreator}=await import('./assets/creator/store.mjs'),{encodeBackup}=await import('./assets/creator/backup.mjs'),{digest}=await import('./assets/creator/model.mjs');const b=await syntheticPublication(),st=await openCreator(),saved=await st.save(b.draft,0,{snapshot:b.snapshot}),stored=await st.bundle(saved.id);st.db.close();return {id:saved.id,snapshot:JSON.stringify(b.snapshot),backup:await digest(await(await encodeBackup(stored)).arrayBuffer())};});
+ const seed=await page.evaluate(async(family)=>{const {syntheticPublication}=await import('./scripts/publisher-fixture.mjs'),{openCreator}=await import('./assets/creator/store.mjs'),{encodeBackup}=await import('./assets/creator/backup.mjs'),{digest}=await import('./assets/creator/model.mjs');const b=family==='garment'?await(await import('./scripts/garment-fixture.mjs')).syntheticGarment():await syntheticPublication(),st=await openCreator(),saved=await st.save(b.draft,0,{snapshot:b.snapshot}),stored=await st.bundle(saved.id);st.db.close();return {id:saved.id,snapshot:JSON.stringify(b.snapshot),backup:await digest(await(await encodeBackup(stored)).arrayBuffer())};},garment?'garment':'graph');
  const url=base+'/pattern-publish.html#draft='+seed.id+'&snapshot='+JSON.parse(seed.snapshot).id;
  const open=async()=>{await page.goto(url);await page.reload();await page.waitForFunction(()=>window.publisherProbe&&!document.querySelector('#publicationOptions').disabled);await page.check('#confirmed');};
  const state=()=>page.evaluate(()=>window.publisherProbe("({job,options:settings(),id:snapshot.id,hash:snapshot.hash,artifact:!!artifact,receipt:artifact?.receipt||null,savePdf:!$('savePdf').disabled,saveReceipt:!$('saveReceipt').disabled,status:$('exportStatus').textContent,preflight:$('preflight').textContent})"));
@@ -59,7 +60,7 @@ const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://lo
   const integrity=await page.evaluate(async id=>{const {openCreator}=await import('./assets/creator/store.mjs'),{encodeBackup}=await import('./assets/creator/backup.mjs'),{digest}=await import('./assets/creator/model.mjs');const st=await openCreator(),b=await st.bundle(id);st.db.close();return {snapshot:JSON.stringify(b.snapshots[0]),backup:await digest(await(await encodeBackup(b)).arrayBuffer())};},seed.id);assert.equal(integrity.snapshot,seed.snapshot);assert.equal(integrity.backup,seed.backup);overlap.realExport={bytes:bytes.length,sha256:receipt.outputSha256,snapshotAndBackupUnchanged:true};
  }
  assert.deepEqual(runtimeErrors,[]);
- const result={mode:reproducing?'BEFORE_FIX_REPRODUCTION':'AFTER_FIX_VERIFICATION',browser:await browser.version(),deterministicGates:true,arbitrarySleeps:false,cases,lateRaceReproduced:cases.some(c=>['preview','receipt'].includes(c.stage)&&!c.safe),overlap,runtimeErrors};
+ const result={family:garment?'garment':'graph',mode:reproducing?'BEFORE_FIX_REPRODUCTION':'AFTER_FIX_VERIFICATION',browser:await browser.version(),deterministicGates:true,arbitrarySleeps:false,cases,lateRaceReproduced:cases.some(c=>['preview','receipt'].includes(c.stage)&&!c.safe),overlap,runtimeErrors};
  if(reproducing)assert.equal(result.lateRaceReproduced,true,'baseline must demonstrate the suspected race');
  fs.writeFileSync(path.join(out,reproducing?'Late-Cancel-Before.json':'Late-Cancel-After.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));await ctx.close();
  }finally{await browser.close();}

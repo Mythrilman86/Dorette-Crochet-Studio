@@ -49,8 +49,10 @@ test('malformed drafts fail closed with no broken editing link',async()=>{
  const {r,draft}=await setup();draft.pieces[0].sections[0].steps[0].count=-1;
  const result=await r.assessReadiness(draft,new Set());assert.equal(result.errors.length,1);assert.equal(result.errors[0].target,null);assert.match(result.errors[0].location,/validation failed/);
 });
-test('other pattern families retain structural review without acquiring Graph publishing support',async()=>{
- const {r,m,p}=await setup();for(const type of ['garment','amigurumi']){const d=m.newDraft(type);d.meta.title='Synthetic';const result=await r.assessReadiness(d,new Set());assert.equal(result.graph,false);assert.deepEqual(result.errors,[]);assert.ok((await p.preflight(await m.snapshot(d),[],options,coverage)).errors.some(e=>e.includes('Graph / Colorwork')));}
+test('Garment uses shared authored-content review; Amigurumi remains unsupported',async()=>{
+ const {r,m,p,draft}=await setup();draft.type='garment';draft.chart=null;
+ const result=await r.assessReadiness(draft,new Set());assert.equal(result.garment,true);assert.deepEqual(result.errors,[]);assert.deepEqual((await p.preflight(await m.snapshot(draft),[],options,coverage)).errors,[]);
+ draft.type='amigurumi';assert.equal((await r.assessReadiness(draft,new Set())).garment,false);assert.ok((await p.preflight(await m.snapshot(draft),[],options,coverage)).errors.some(e=>e.includes('Amigurumi')));
 });
 test('Publisher remains authoritative after a clear draft-content check',async()=>{
  const {r,p,snapshot,draft}=await setup();assert.deepEqual((await r.assessReadiness(draft,new Set())).errors,[]);

@@ -159,7 +159,12 @@ const approvedLateCancellationChanges = {
     ]
   ]
 };
+const approvedGarmentChanges=require('./garment-preservation-allowances.json');
 function normalizeApprovedUpdates(file, content) {
+  for(const [current,previous] of approvedGarmentChanges[file]||[]){
+    assert.equal(content.split(current).length-1,1,file+': Garment block must occur exactly once');
+    content=content.replace(current,previous);
+  }
   for (const [current, previous] of approvedLateCancellationChanges[file] || []) {
     assert.equal(content.split(current).length - 1, 1, file + ': late-cancellation block must occur exactly once');
     content = content.replace(current, previous);
@@ -224,4 +229,12 @@ test('late-cancellation normalization rejects missing, altered and duplicated gu
     const content=fs.readFileSync(path.join(__dirname,'..',file),'utf8').replaceAll('\r\n','\n');
     for(const [current]of edits)for(const replacement of ['',current+current,current.replace(/[^\s]/,'!')])assert.throws(()=>normalizeApprovedUpdates(file,content.replace(current,replacement)),/exactly once/,file);
   }
+});
+
+test('Garment normalization rejects missing, altered, duplicated and unrelated changes',()=>{
+ for(const [file,edits]of Object.entries(approvedGarmentChanges)){
+  const content=fs.readFileSync(path.join(__dirname,'..',file),'utf8').replaceAll('\r\n','\n');
+  for(const [current]of edits)for(const replacement of ['',current+current,current.replace(/[^\s]/,'!')])assert.throws(()=>normalizeApprovedUpdates(file,content.replace(current,replacement)),/exactly once/,file);
+  assert.notEqual(normalizeApprovedUpdates(file,content+'// unapproved change'),normalizeApprovedUpdates(file,content));
+ }
 });
