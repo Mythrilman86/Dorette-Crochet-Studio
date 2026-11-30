@@ -4,7 +4,8 @@ import argparse,subprocess,hashlib,json,zipfile,shutil,re,stat
 ROOT=Path(__file__).resolve().parents[1]
 BASE='4333c01018ddc31d5f3e4040841eb092e0630669'
 PUBLIC='e12567fbcee55f8b31779972fc4f2686f149c4ef'
-CHANGES={'release.json','release-config.js','release-notes.html','service-worker.js','docs/release-2.8.0.md','docs/release-2.8.0-installation.md','portable/windows-preview/START HERE.txt','scripts/package-web-windows-candidate.py'}
+CHANGES={'release.json','release-config.js','release-notes.html','service-worker.js','docs/release-2.8.0.md','docs/release-2.8.0-installation.md','portable/windows-preview/START HERE.txt','scripts/package-web-windows-candidate.py','styles.css','scripts/test-tablet-settings-browser.cjs','scripts/test-all.mjs'}
+APPROVED_TABLET_SOURCE={'styles.css':'2c7ca119d49aff8458ba8563310191ea79f3e3c679c366bd4616cc2bf4e46aac','scripts/test-tablet-settings-browser.cjs':'41ad7aa9af0baeb93b7f0e160583c919af4c3b695554943ebef9d617d93289e3'}
 HELPERS=['Launcher.ps1','Server.ps1','UpdateCore.ps1','Stop.ps1',"Open Dee's Studio.cmd","Stop Dee's Studio.cmd"]
 def sha(b):return hashlib.sha256(b).hexdigest()
 def git(*args):return subprocess.check_output(['git',*args],cwd=ROOT)
@@ -17,6 +18,7 @@ def main():
  require(not git('status','--porcelain').strip(),'Source worktree must be clean')
  subprocess.run(['git','merge-base','--is-ancestor',BASE,a.source_commit],cwd=ROOT,check=True)
  changed=set(git('diff','--name-only',BASE,a.source_commit).decode().splitlines());require(changed==CHANGES,'Unexpected preparation source scope')
+ for f,pin in APPROVED_TABLET_SOURCE.items():require(sha((ROOT/f).read_bytes())==pin,'Accepted tablet source changed: '+f)
  for f in git('diff','--name-only',BASE,a.source_commit).decode().splitlines():
   if f=='service-worker.js':
    old=git('show',BASE+':'+f).decode().replace('\r\n','\n');new=(ROOT/f).read_text();mask=lambda s:re.sub(r"const CACHE = '[^']+';","const CACHE = '<identity>';",s)
