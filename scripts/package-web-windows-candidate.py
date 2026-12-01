@@ -4,8 +4,8 @@ import argparse,subprocess,hashlib,json,zipfile,shutil,re,stat
 ROOT=Path(__file__).resolve().parents[1]
 BASE='4333c01018ddc31d5f3e4040841eb092e0630669'
 PUBLIC='e12567fbcee55f8b31779972fc4f2686f149c4ef'
-CHANGES={'release.json','release-config.js','release-notes.html','service-worker.js','docs/release-2.8.0.md','docs/release-2.8.0-installation.md','portable/windows-preview/START HERE.txt','scripts/package-web-windows-candidate.py','styles.css','scripts/test-tablet-settings-browser.cjs','scripts/test-all.mjs'}
-APPROVED_TABLET_SOURCE={'styles.css':'2c7ca119d49aff8458ba8563310191ea79f3e3c679c366bd4616cc2bf4e46aac','scripts/test-tablet-settings-browser.cjs':'08dc4834d13362dbcd87bdc8c9ae08c504487c660cbd8511531cb6dc7c692d2b'}
+CHANGES={'release.json','release-config.js','release-notes.html','service-worker.js','docs/release-2.8.0.md','docs/release-2.8.0-installation.md','portable/windows-preview/START HERE.txt','scripts/package-web-windows-candidate.py','styles.css','scripts/test-tablet-settings-browser.cjs','scripts/test-all.mjs','scripts/test-build27-browser.cjs'}
+APPROVED_TABLET_SOURCE={'styles.css':'2c7ca119d49aff8458ba8563310191ea79f3e3c679c366bd4616cc2bf4e46aac','scripts/test-tablet-settings-browser.cjs':'08dc4834d13362dbcd87bdc8c9ae08c504487c660cbd8511531cb6dc7c692d2b','scripts/test-build27-browser.cjs':'eda06b37f9c45b8d9ef43fd0d3faebbaa4fb37a41eaaf6cd122754f9942731ec','scripts/test-all.mjs':'b590c8b3dcd510ba231e52d6d255344dbf7bfc57a3a4d5be6babe2640a151309'}
 HELPERS=['Launcher.ps1','Server.ps1','UpdateCore.ps1','Stop.ps1',"Open Dee's Studio.cmd","Stop Dee's Studio.cmd"]
 def sha(b):return hashlib.sha256(b).hexdigest()
 def git(*args):return subprocess.check_output(['git',*args],cwd=ROOT)
