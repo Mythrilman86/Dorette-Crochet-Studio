@@ -12,7 +12,7 @@ const server=http.createServer((req,res)=>{
  if(name==='/app.js'){res.end(fs.readFileSync(file,'utf8').replace(/^initialize\(\)\.catch/m,'window.editorProbe=source=>eval(source);\ninitialize().catch'));return;}
  fs.createReadStream(file).pipe(res);
 });
-const viewports=[['iPad-landscape',1376,1032],['iPad-portrait',1032,1376],['iPad-legacy-landscape',1366,1024],['iPad-legacy-portrait',1024,1366],['tablet-portrait',820,1180],['tablet-minimum',641,960],['Samsung-landscape',1480,924],['desktop',1920,1080],['phone',390,844],['breakpoint-640',640,960],['breakpoint-920',920,1180],['breakpoint-921',921,1180],['breakpoint-1450',1450,1032],['breakpoint-1451',1451,1032]];
+const viewports=[['iPad-landscape',1376,1032],['iPad-portrait',1032,1376],['iPad-legacy-landscape',1366,1024],['iPad-legacy-portrait',1024,1366],['tablet-portrait',820,1180],['tablet-minimum',641,960],['Samsung-landscape',1480,924],['desktop',1920,1080],['phone',390,844],['breakpoint-640',640,960],['breakpoint-920',920,1180],['breakpoint-921',921,1180],['breakpoint-900',900,1180],['breakpoint-922',922,1180],['breakpoint-960',960,1180],['breakpoint-1040',1040,1180],['breakpoint-1041',1041,1180],['breakpoint-1450',1450,1032],['breakpoint-1451',1451,1032]];
 async function metrics(page){return page.evaluate(()=>{
  const box=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
  const q=s=>document.querySelector(s),i=q('.inspector'),w=q('.workspace');
@@ -56,6 +56,7 @@ async function run(browser,engine){
   await page.evaluate(()=>window.editorProbe(`(async()=>{const p=blankProject('IPAD_SETTINGS_270',8,6);p.notes='Fictional tablet layout check';projects.set(p.id,p);await dbRequest('readwrite',s=>s.put(p));selectProject(p.id);return p.id;})()`));
   await page.waitForFunction(()=>window.editorProbe('active.name==="IPAD_SETTINGS_270"'));
   const fixture=await page.evaluate(()=>window.editorProbe('JSON.stringify({id:active.id,cols:active.cols,rows:active.rows,cells:active.cells,done:active.done,notes:active.notes})'));
+  if(process.env.STUDIO_HEADER_METRIC_STRESS==='1')await page.addStyleTag({content:'@media(min-width:641px) and (max-width:1040px){.topbar .header-right{min-width:414.484375px}.topbar .app-navigation{min-width:414.375px}}'});
   await breakpointDiagnostics(browser,results);
   for(const [name,width,height] of viewports){
    await page.setViewportSize({width,height});await page.evaluate(()=>window.scrollTo(0,0));
@@ -66,6 +67,7 @@ async function run(browser,engine){
    if(!baseline){
     if(m.documentWidth>width+1){console.log('TABLET_ASSERTION_FAILURE '+JSON.stringify({name,browser:results.version,rendering:results.rendering,measured:m}));await settleLayout(page);console.log('TABLET_FAILURE_SETTLED '+JSON.stringify(await metrics(page)));await page.screenshot({path:path.join(out,engine+'-Overflow-Failure.png')});}
     assert.ok(m.documentWidth<=width+1,name+' page overflow');
+    const header=await page.locator('.topbar').evaluate(n=>{const nodes=[...n.querySelectorAll('button,a,summary')].filter(x=>x.getClientRects().length&&x.checkVisibility({checkVisibilityCSS:true})),rects=nodes.map(x=>x.getBoundingClientRect());return {inside:rects.every(r=>r.x>=-1&&r.right<=innerWidth+1),overlap:rects.some((a,i)=>rects.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.x,b.x)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)>1)),restoreVisible:n.querySelector('#headerRestore').getClientRects().length>0,nodes:nodes.map((n,i)=>({id:n.id,tag:n.tagName,text:n.textContent.slice(0,55),x:rects[i].x,y:rects[i].y,right:rects[i].right,bottom:rects[i].bottom}))};});if(!header.inside||header.overlap)console.log('HEADER_CONTROL_FAILURE '+JSON.stringify({name,...header}));assert.ok(header.inside&&!header.overlap,name+' header controls must fit without overlap');if(width>640)assert.ok(header.restoreVisible,name+' Restore remains visible');
     if(width>640&&width<=1450){assert.ok(m.settings.x>=m.workspace.right-1,name+' Settings must be right of workspace');assert.ok(m.settings.bottom>m.workspace.y&&m.settings.y<m.workspace.bottom,name+' vertical overlap');assert.ok(m.workspace.width>=width-500,name+' meaningful center width');assert.equal(m.settingsColumns,'auto');assert.ok(!m.settingsOverflow,name+' Settings horizontal clipping');assert.ok(m.chart.width>=100,name+' working chart width');}
     if(width>1450)assert.ok(m.projects.right<=m.workspace.x+1&&m.workspace.right<=m.settings.x+1,name+' desktop columns');
     if(width<=640)assert.ok(m.settings.y>=m.workspace.bottom-1,name+' compact phone flow');

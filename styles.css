@@ -597,7 +597,7 @@ body:is([data-studio-mode="create"],[data-studio-mode="crochet"],.crochet-view) 
  body.hide-settings:not(.crochet-view) .layout{grid-template-columns:minmax(0,1fr)}
 }
 
-@media(min-width:641px) and (max-width:920px){
+@media(min-width:641px) and (max-width:1450px){
  .topbar{height:auto;min-height:74px;flex-wrap:wrap;padding:12px 16px}
  .topbar .header-right{max-width:100%;flex-wrap:wrap}
 }

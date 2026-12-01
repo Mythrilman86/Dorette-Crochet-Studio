@@ -2,13 +2,21 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const root=path.resolve(process.env.STUDIO_TEST_ROOT||path.join(__dirname,'..')),out=path.resolve(process.env.STUDIO_TEST_OUTPUT||path.join(root,'publication-test-output')),before=process.env.STUDIO_CAPTURE_BEFORE==='1',prefix=before?'Before':'After';fs.mkdirSync(out,{recursive:true});
 // Wait for the correct project's committed record, not only its star appearance.
 async function waitForSavedFavorite(page, id, timeout=10000) {
-  await page.waitForFunction(async expectedId => {
-    const state = window.editorProbe('({activeId,organizationBusy,studioReadOnly,memoryOnly,canWrite:Ops.canWrite(),failedWrites:failedWrites.size,favorite:projects.get('+JSON.stringify(expectedId)+')?.favorite})');
-    if (state.activeId !== expectedId || state.organizationBusy || state.studioReadOnly ||
-        state.memoryOnly || !state.canWrite || state.failedWrites || state.favorite !== true) return false;
-    const saved = await window.editorProbe('dbRequest("readonly",store=>store.get('+JSON.stringify(expectedId)+'))');
-    return saved?.id === expectedId && saved.favorite === true;
+  // A synchronous predicate is essential: Playwright treats a returned Promise
+  // as truthy and can finish an async predicate with the value false.
+  await page.waitForFunction(expectedId => {
+    const state=window.editorProbe('({activeId,organizationBusy,studioReadOnly,memoryOnly,canWrite:Ops.canWrite(),failedWrites:failedWrites.size,favorite:projects.get('+JSON.stringify(expectedId)+')?.favorite,writePending,saveTimerPending:!!saveTimer,needsSave:needsSave()})');
+    return state.activeId===expectedId&&!state.organizationBusy&&!state.studioReadOnly&&!state.memoryOnly&&state.canWrite&&!state.failedWrites&&!state.writePending&&!state.saveTimerPending&&!state.needsSave&&state.favorite===true;
   }, id, {timeout});
+  const observed=await page.evaluate(async expectedId=>{
+    const expression='({activeId,organizationBusy,studioReadOnly,memoryOnly,canWrite:Ops.canWrite(),failedWrites:failedWrites.size,favorite:projects.get('+JSON.stringify(expectedId)+')?.favorite,writePending,saveTimerPending:!!saveTimer,needsSave:needsSave()})';
+    const reference=window.editorProbe('projects.get('+JSON.stringify(expectedId)+')'),before=window.editorProbe(expression);
+    const saved=await window.editorProbe('dbRequest("readonly",store=>store.get('+JSON.stringify(expectedId)+'))');
+    return {before,after:window.editorProbe(expression),saved:{id:saved?.id,favorite:saved?.favorite},sameReference:reference===window.editorProbe('projects.get('+JSON.stringify(expectedId)+')')};
+  },id);
+  for(const state of [observed.before,observed.after])assert.ok(state.activeId===id&&!state.organizationBusy&&!state.studioReadOnly&&!state.memoryOnly&&state.canWrite&&!state.failedWrites&&!state.writePending&&!state.saveTimerPending&&!state.needsSave&&state.favorite===true,'Favorite must remain fully settled across persistence verification');
+  assert.ok(observed.sameReference,'Favorite project identity changed during persistence verification');
+  assert.equal(observed.saved.id,id);assert.equal(observed.saved.favorite,true);return observed;
 }
 const server=http.createServer((req,res)=>{const p=new URL(req.url,'http://localhost').pathname,file=path.join(root,p==='/'?'index.html':p);if(!fs.existsSync(file)){res.writeHead(404).end();return;}res.setHeader('Content-Type',({'.mjs':'text/javascript','.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json'})[path.extname(file)]||'application/octet-stream');if(p==='/app.js'){res.end(fs.readFileSync(file,'utf8').replace(/^initialize\(\)\.catch/m,'window.editorProbe = source => eval(source);\ninitialize().catch'));return;}fs.createReadStream(file).pipe(res);});
 // Failure-only evidence: preserve the assertion value before any asynchronous IDB read.
