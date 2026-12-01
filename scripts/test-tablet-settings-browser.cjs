@@ -16,18 +16,47 @@ const viewports=[['iPad-landscape',1376,1032],['iPad-portrait',1032,1376],['iPad
 async function metrics(page){return page.evaluate(()=>{
  const box=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
  const q=s=>document.querySelector(s),i=q('.inspector'),w=q('.workspace');
- return {viewport:[innerWidth,innerHeight],documentWidth:document.documentElement.scrollWidth,layout:box(q('.layout')),workspace:box(w),settings:box(i),projects:box(q('.sidebar')),overflowElements:[...document.querySelectorAll('body *')].filter(n=>{const r=n.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1&&getComputedStyle(n).position!=='fixed';}).slice(0,20).map(n=>({tag:n.tagName,id:n.id,cls:n.className,right:n.getBoundingClientRect().right})),settingsColumns:getComputedStyle(i).columnCount,settingsGridColumn:getComputedStyle(i).gridColumn,settingsOverflow:i.scrollWidth>i.clientWidth+1,chart:box(q('#canvasWrap')),settingsScroll:{client:i.clientHeight,scroll:i.scrollHeight,overflow:getComputedStyle(i).overflowY}};
+ const describe=n=>{if(!n)return null;const c=getComputedStyle(n);return {tag:n.tagName,id:n.id,classes:String(n.className).slice(0,180),rect:box(n),scrollWidth:n.scrollWidth,clientWidth:n.clientWidth,styles:Object.fromEntries(['display','position','minWidth','maxWidth','width','overflowX','flex','flexShrink','flexWrap','gap','gridTemplateColumns','whiteSpace','fontFamily','fontSize','fontWeight','lineHeight'].map(k=>[k,c[k]]))};};
+ return {innerWidth,bodyWidth:document.body.scrollWidth,overflowPx:Math.max(0,document.documentElement.scrollWidth-innerWidth),devicePixelRatio,screen:[screen.width,screen.height],visualViewport:visualViewport?{width:visualViewport.width,height:visualViewport.height,scale:visualViewport.scale}:null,fontStatus:document.fonts.status,media:Object.fromEntries(['(max-width:920px)','(min-width:921px)','(max-width:1040px)','(pointer:coarse)'].map(q=>[q,matchMedia(q).matches])),panelState:{projects:document.querySelector('#toggleProjects').dataset.hidden,settings:document.querySelector('#toggleSettings').dataset.hidden,bodyClasses:document.body.className},topbar:describe(q('.topbar')),navigation:describe(q('.app-navigation')),headerRight:describe(q('.header-right')),viewport:[innerWidth,innerHeight],documentWidth:document.documentElement.scrollWidth,layout:box(q('.layout')),workspace:box(w),settings:box(i),projects:box(q('.sidebar')),overflowElements:[...document.querySelectorAll('body *')].filter(n=>{const r=n.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1;}).slice(0,32).map(describe),settingsColumns:getComputedStyle(i).columnCount,settingsGridColumn:getComputedStyle(i).gridColumn,settingsOverflow:i.scrollWidth>i.clientWidth+1,chart:box(q('#canvasWrap')),settingsScroll:{client:i.clientHeight,scroll:i.scrollHeight,overflow:getComputedStyle(i).overflowY}};
  });}
+
+async function settleLayout(page){
+ await page.evaluate(async()=>{await document.fonts.ready;await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)));});
+}
+async function seedFixture(page,url){
+ await page.goto(url);await page.waitForFunction(()=>window.editorProbe&&window.editorProbe('projects.size>0'));
+ await page.evaluate(()=>window.editorProbe(`(async()=>{const p=blankProject('IPAD_SETTINGS_270',8,6);p.notes='Fictional tablet layout check';projects.set(p.id,p);await dbRequest('readwrite',s=>s.put(p));selectProject(p.id);return p.id;})()`));
+ await page.waitForFunction(()=>window.editorProbe('active.name==="IPAD_SETTINGS_270"'));
+}
+async function breakpointDiagnostics(browser,results){
+ const url='http://127.0.0.1:'+server.address().port+'/';
+ async function record(page,label){const m=await metrics(page);m.label=label;results.diagnostics.push(m);console.log('TABLET_LAYOUT_DIAGNOSTIC '+JSON.stringify(m.viewport[0]===921||m.overflowPx>0?m:{label,viewport:m.viewport,documentWidth:m.documentWidth,bodyWidth:m.bodyWidth,overflowPx:m.overflowPx,panelState:m.panelState}));return m;}
+ async function pair(page,label){await record(page,label+'/immediate');await settleLayout(page);return record(page,label+'/settled');}
+ const direct=await browser.newContext({viewport:{width:921,height:1180},hasTouch:true});
+ try{const p=await direct.newPage();await seedFixture(p,url);await pair(p,'A-direct-open-921');await p.screenshot({path:path.join(out,'Chromium-Direct-921.png')});
+ const session=await direct.newCDPSession(p);try{await session.send('DOM.enable');await session.send('CSS.enable');const doc=await session.send('DOM.getDocument');results.platformFonts=[];for(const selector of ['.brand strong','.app-navigation','.header-right']){const {nodeId}=await session.send('DOM.querySelector',{nodeId:doc.root.nodeId,selector});if(nodeId)results.platformFonts.push({selector,...await session.send('CSS.getPlatformFontsForNode',{nodeId})});}console.log('TABLET_PLATFORM_FONTS '+JSON.stringify(results.platformFonts));}finally{await session.detach();}
+ }finally{await direct.close();}
+ const sequence=await browser.newContext({viewport:{width:900,height:1180},hasTouch:true});
+ try{const p=await sequence.newPage();await seedFixture(p,url);
+ for(const width of [900,920,921,922,960,1024,1032,1376]){await p.setViewportSize({width,height:1180});await p.waitForFunction(w=>innerWidth===w,width);
+ if(width===921)await pair(p,'B-resize-920-to-921-Projects-hidden');
+ await p.evaluate(w=>{const b=document.querySelector('#toggleProjects');if((b.dataset.hidden==='1')!==(w<=920))b.click();},width);
+ await pair(p,(width===921?'C-Projects-hidden-to-shown-921':'sequence-'+width));
+ }
+ }finally{await sequence.close();}
+}
+
 async function run(browser,engine){
  const context=await browser.newContext({viewport:{width:1376,height:1032},hasTouch:true}),page=await context.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- const results={engine,version:browser.version(),baselineCaptureOnly:baseline,viewports:[],checks:[],errors};
+ const results={engine,version:browser.version(),baselineCaptureOnly:baseline,viewports:[],checks:[],diagnostics:[],rendering:{platform:process.platform,headless:true,hasTouch:true,deviceScaleFactor:1,playwright:require('playwright/package.json').version},errors};
  try{
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
   await page.waitForFunction(()=>window.editorProbe&&window.editorProbe('projects.size>0'));
   await page.evaluate(()=>window.editorProbe(`(async()=>{const p=blankProject('IPAD_SETTINGS_270',8,6);p.notes='Fictional tablet layout check';projects.set(p.id,p);await dbRequest('readwrite',s=>s.put(p));selectProject(p.id);return p.id;})()`));
   await page.waitForFunction(()=>window.editorProbe('active.name==="IPAD_SETTINGS_270"'));
   const fixture=await page.evaluate(()=>window.editorProbe('JSON.stringify({id:active.id,cols:active.cols,rows:active.rows,cells:active.cells,done:active.done,notes:active.notes})'));
+  await breakpointDiagnostics(browser,results);
   for(const [name,width,height] of viewports){
    await page.setViewportSize({width,height});await page.evaluate(()=>window.scrollTo(0,0));
    await page.waitForFunction(w=>innerWidth===w,width);
@@ -35,6 +64,7 @@ async function run(browser,engine){
    if(!baseline)await page.evaluate(w=>{const b=document.querySelector('#toggleProjects');if((b.dataset.hidden==='1')!==(w<=920))b.click();},width);
    const m=await metrics(page);m.name=name;results.viewports.push(m);
    if(!baseline){
+    if(m.documentWidth>width+1){console.log('TABLET_ASSERTION_FAILURE '+JSON.stringify({name,browser:results.version,rendering:results.rendering,measured:m}));await settleLayout(page);console.log('TABLET_FAILURE_SETTLED '+JSON.stringify(await metrics(page)));await page.screenshot({path:path.join(out,engine+'-Overflow-Failure.png')});}
     assert.ok(m.documentWidth<=width+1,name+' page overflow');
     if(width>640&&width<=1450){assert.ok(m.settings.x>=m.workspace.right-1,name+' Settings must be right of workspace');assert.ok(m.settings.bottom>m.workspace.y&&m.settings.y<m.workspace.bottom,name+' vertical overlap');assert.ok(m.workspace.width>=width-500,name+' meaningful center width');assert.equal(m.settingsColumns,'auto');assert.ok(!m.settingsOverflow,name+' Settings horizontal clipping');assert.ok(m.chart.width>=100,name+' working chart width');}
     if(width>1450)assert.ok(m.projects.right<=m.workspace.x+1&&m.workspace.right<=m.settings.x+1,name+' desktop columns');
