@@ -1,10 +1,10 @@
-"""Local source-bound Windows/website candidate packager. No network, signing or publication."""
+"""Local source-bound official Windows/website packager. No network, signing or publication."""
 from pathlib import Path
 import argparse,subprocess,hashlib,json,zipfile,shutil,re,stat
 ROOT=Path(__file__).resolve().parents[1]
 BASE='4333c01018ddc31d5f3e4040841eb092e0630669'
 PUBLIC='e12567fbcee55f8b31779972fc4f2686f149c4ef'
-CHANGES={'release.json','release-config.js','release-notes.html','service-worker.js','docs/release-2.8.0.md','docs/release-2.8.0-installation.md','portable/windows-preview/START HERE.txt','scripts/package-web-windows-candidate.py','styles.css','scripts/test-tablet-settings-browser.cjs','scripts/test-all.mjs','scripts/test-build27-browser.cjs','scripts/test-favorite-lifecycle-browser.cjs','tests/build27-favorite-wait.test.cjs'}
+CHANGES={'release.json','release-config.js','release-notes.html','service-worker.js','docs/release-2.8.0.md','docs/release-2.8.0-installation.md','portable/windows-preview/START HERE.txt','portable/windows-preview/Storage and Backups.txt','scripts/package-web-windows-candidate.py','styles.css','scripts/test-tablet-settings-browser.cjs','scripts/test-all.mjs','scripts/test-build27-browser.cjs','scripts/test-favorite-lifecycle-browser.cjs','tests/build27-favorite-wait.test.cjs'}
 APPROVED_TABLET_SOURCE={'styles.css': 'eb9c3a0b58667ba8d29e13aa6ba741ec541c1788beb9bcc61ddde834f05111b2', 'scripts/test-tablet-settings-browser.cjs': '4ace88a08a92bb5922ff8bd64fad9b424b7baf7944b4539c4730727485ce45dd', 'scripts/test-build27-browser.cjs': 'c1aeaa291c3a6be0169e7e2c9a20b99ecda9ea1d934ebd23d0b4669bde71c783', 'scripts/test-all.mjs': '5d04e02a680922dfd547bc8bdd62178e37742eb7a5685050da6658cc0557ef19', 'scripts/test-favorite-lifecycle-browser.cjs': '1eaa42d87eab4f8a6d31b2280388c2cc933c931c735e749d1ea52ed7658948b7', 'tests/build27-favorite-wait.test.cjs': 'fe4c7e4fd72e1fc5e85b149801e9fae6b2d697c4126a05ac1c5cbe7c2631d6f9'}
 HELPERS=['Launcher.ps1','Server.ps1','UpdateCore.ps1','Stop.ps1',"Open Dee's Studio.cmd","Stop Dee's Studio.cmd"]
 def sha(b):return hashlib.sha256(b).hexdigest()
@@ -47,7 +47,7 @@ def main():
  out.mkdir(parents=True);website=out/'Website';shutil.copytree(built,website);windows=out/'Windows';windows.mkdir();shutil.copytree(website,windows/'www')
  for p in (ROOT/'portable/windows-preview').iterdir():
   require(p.is_file() and not p.is_symlink(),'Unexpected helper directory/link');require(p.relative_to(ROOT).as_posix() in tracked,'Untracked helper');shutil.copyfile(p,windows/p.name)
- metadata={'application':'dees-private-windows-preview','version':'2.8.0','windowsUpdateProtocol':1,'sourceCommit':a.source_commit,'baselineCommit':BASE,'origin':'http://127.0.0.1:17828','releaseCandidate':True,'publicationStatus':'UNPUBLISHED RELEASE CANDIDATE','nativeAndroidReleaseUnchanged':'2.7.1/code34'}
+ metadata={'application':'dees-private-windows-preview','version':'2.8.0','windowsUpdateProtocol':1,'sourceCommit':a.source_commit,'baselineCommit':BASE,'origin':'http://127.0.0.1:17828','releaseCandidate':False,'publicationStatus':'PREPARED FOR STABLE PUBLICATION','nativeAndroidReleaseUnchanged':'2.7.1/code34'}
  (windows/'preview-package.json').write_text(json.dumps(metadata,indent=2)+'\n')
  def manifest(folder):return [{'path':p.relative_to(folder).as_posix(),'bytes':p.stat().st_size,'sha256':sha(p.read_bytes())} for p in sorted(folder.rglob('*')) if p.is_file()]
  webmanifest=manifest(website);winmanifest=manifest(windows)
@@ -60,9 +60,9 @@ def main():
   with zipfile.ZipFile(artifacts/name,'x',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
    for p in sorted(folder.rglob('*')):
     if p.is_file():z.write(p,p.relative_to(folder).as_posix())
- archive(website,'Dees-Crochet-Studio-2.8.0-Website-UNPUBLISHED-RC.zip');archive(windows,'Dees-Crochet-Studio-2.8.0-Windows-UNPUBLISHED-RC.zip')
- source=artifacts/'Dees-Crochet-Studio-2.8.0-Source-UNPUBLISHED-RC.zip';subprocess.run(['git','archive','--format=zip','--output='+str(source),a.source_commit],cwd=ROOT,check=True)
- for original,name in [('docs/release-2.8.0.md','Release-Notes-UNPUBLISHED-RC.md'),('docs/release-2.8.0-installation.md','Install-and-Recovery-Guide-UNPUBLISHED-RC.md')]:shutil.copyfile(ROOT/original,artifacts/name)
+ archive(website,'Dees-Crochet-Studio-2.8.0-Website.zip');archive(windows,'Dees-Crochet-Studio-2.8.0-Windows.zip')
+ source=artifacts/'Dees-Crochet-Studio-2.8.0-Source.zip';subprocess.run(['git','archive','--format=zip','--output='+str(source),a.source_commit],cwd=ROOT,check=True)
+ for original,name in [('docs/release-2.8.0.md','Release-Notes.md'),('docs/release-2.8.0-installation.md','Install-and-Recovery-Guide.md')]:shutil.copyfile(ROOT/original,artifacts/name)
  records=[]
  for p in sorted(artifacts.iterdir()):
   if p.suffix=='.zip':
@@ -70,8 +70,8 @@ def main():
     require(z.testzip() is None,'ZIP CRC failed');require(all(not n.startswith(('/','\\')) and '..' not in Path(n).parts for n in z.namelist()),'Unsafe archive entry')
     if 'Source' not in p.name:require(not any(n.startswith(('tests/','scripts/')) or '/tests/' in n or '/fixtures/' in n or 'BrowserProfile' in n for n in z.namelist()),'Development resource shipped')
   records.append({'filename':p.name,'bytes':p.stat().st_size,'sha256':sha(p.read_bytes()),'sourceCommit':a.source_commit})
- (artifacts/'SHA256SUMS-UNPUBLISHED-RC.txt').write_text(''.join(x['sha256']+'  '+x['filename']+'\n' for x in records))
- records.append({'filename':'SHA256SUMS-UNPUBLISHED-RC.txt','bytes':(artifacts/'SHA256SUMS-UNPUBLISHED-RC.txt').stat().st_size,'sha256':sha((artifacts/'SHA256SUMS-UNPUBLISHED-RC.txt').read_bytes()),'sourceCommit':a.source_commit})
- result={'sourceCommit':a.source_commit,'sourceClean':not git('status','--porcelain').strip(),'version':'2.8.0','status':'UNPUBLISHED RELEASE CANDIDATE','websiteResources':len(webmanifest),'windowsManifestEntries':len(winmanifest),'everySourceBuildAndManifestHashVerified':True,'helpersUnchangedFromG1AndPublic272':helper_pins,'nativeUnchanged':True,'runtimeTestsFixturesPrivateDataExcluded':True,'artifacts':records}
+ (artifacts/'SHA256SUMS.txt').write_text(''.join(x['sha256']+'  '+x['filename']+'\n' for x in records))
+ records.append({'filename':'SHA256SUMS.txt','bytes':(artifacts/'SHA256SUMS.txt').stat().st_size,'sha256':sha((artifacts/'SHA256SUMS.txt').read_bytes()),'sourceCommit':a.source_commit})
+ result={'sourceCommit':a.source_commit,'sourceClean':not git('status','--porcelain').strip(),'version':'2.8.0','status':'PREPARED FOR STABLE PUBLICATION','websiteResources':len(webmanifest),'windowsManifestEntries':len(winmanifest),'everySourceBuildAndManifestHashVerified':True,'helpersUnchangedFromG1AndPublic272':helper_pins,'nativeUnchanged':True,'runtimeTestsFixturesPrivateDataExcluded':True,'artifacts':records}
  (out/'Package-Verification.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result,indent=2))
 if __name__=='__main__':main()

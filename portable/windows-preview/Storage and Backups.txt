@@ -26,11 +26,12 @@ photo metadata. Treat them as private files, not buyer-facing PDFs.
 
 PROFESSIONAL PDF
 Open the draft, review its text/chart/photos, and use Review & Snapshots to create
-a frozen snapshot. Choose Prepare professional PDF on that snapshot, select US
+a frozen snapshot. Choose Open PDF Publisher (Beta) on that snapshot, select US
 Letter or A4 and the desired photos, confirm your review, then check the preview
 and use Save reviewed PDF. Later draft edits do not change that frozen snapshot.
-The existing publisher uses its Graph / Colorwork template; no new garment or
-amigurumi publishing template is added by this Windows package.
+Graph/Colorwork Classic and Garment/Wearable Classic (Beta) are supported,
+including chart-free Garments. Amigurumi PDF publication is unsupported.
+Garment grading, sizing, fit and stitch arithmetic are not automatically validated.
 
 RESTORE / MOVE BETWEEN TABLET AND LAPTOP
 Export a complete .deepattern backup on the originating device. Manually transfer
@@ -64,9 +65,10 @@ The helper's small process state and bounded startup/shutdown log live in
 %LOCALAPPDATA%\DeesCrochetStudioPreview. They are not your project database.
 Do not manually delete browser profile folders to troubleshoot the helper.
 
-UPDATER DEVELOPMENT CANDIDATE (NOT A RELEASE)
-The first updater-enabled version requires one reviewed manual package transition.
-Later compatible app-file updates use Updates > Save & Update at the same address.
+WINDOWS APP-FILE UPDATES
+Already updater-enabled v2.7.2 can use Updates > Save & Update for compatible
+ordinary stable releases at the same address. Drafts and prereleases are not
+offered. Older non-updater packages need the documented manual package transition.
 Save and close other Studio windows first. Current and previous program versions
 are retained; updates never clear browser storage or merge the four backup formats.
 Keep external backups outside this program folder. If an update fails, keep your
