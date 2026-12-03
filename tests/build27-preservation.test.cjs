@@ -15,10 +15,15 @@ const accepted={
   "assets/publisher/contrast.mjs": "2f380d094f5e3554dc28d5f462edb985f8edfb329dbe4b27444864db3e4cef73",
   "experience.js": "7d338d0edb92b6e99dfac0dd6b79e26a7e16e8fe140e3182b895d5aa94ae70b4"
 };
-// Exact reviewed Report #220 update-safety additions. No historical hash is changed.
+// Exact Report #220 update-safety additions and Report #252 save-before-Publisher fix.
+// No historical hash is changed.
 // Everything outside these mandatory single-occurrence blocks remains fingerprinted.
 const approvedUpdateChanges = {
   "assets/creator/ui.mjs": [
+    [
+      "button('Open PDF Publisher (Beta)',async()=>{await save();location.href=",
+      "button('Open PDF Publisher (Beta)',()=>{location.href="
+    ],
     [
       "\nwindow.StudioUpdateSafety?.register('creator',async()=>{if(busy)return false;await save();await chain;return !dirty&&!busy&&!pendingImages.size;});\n",
       ""
@@ -47,7 +52,131 @@ const approvedUpdateChanges = {
     ]
   ]
 };
+// Exact Report #254 guidance changes; original historical fingerprints remain unchanged.
+const approvedReadinessChanges = {
+  "assets/creator/ui.mjs": [
+    [
+      "import {prepareImage} from './optimize.mjs';\nimport {assessReadiness,renderReadiness} from './publication-readiness.mjs';",
+      "import {prepareImage} from './optimize.mjs';"
+    ],
+    [
+      "function changed(){$('reviewResults').textContent='Draft changed. Check draft & publication readiness again before relying on earlier guidance.';generation++;",
+      "function changed(){generation++;"
+    ],
+    [
+      "function render(){if(!draft)return;$('reviewResults').textContent='Check this editable draft before freezing the version you want to publish.';",
+      "function render(){if(!draft)return;"
+    ],
+    [
+      "$('metadata').replaceChildren(...META.map(k=>{const field=k==='terminology'?select(labels[k],draft.meta[k],[['US','US'],['UK','UK']],v=>{draft.meta[k]=v;changed();}):input(labels[k],draft.meta[k],v=>{draft.meta[k]=v;changed();},!['title','designer','difficulty','hooks'].includes(k));field.querySelector('input,select,textarea').id='creator-meta-'+k;return field;}))",
+      "$('metadata').replaceChildren(...META.map(k=>k==='terminology'?select(labels[k],draft.meta[k],[['US','US'],['UK','UK']],v=>{draft.meta[k]=v;changed();}):input(labels[k],draft.meta[k],v=>{draft.meta[k]=v;changed();},!['title','designer','difficulty','hooks'].includes(k))))"
+    ],
+    [
+      "const b=await bundle(),result=await assessReadiness(draft,new Set(b.images.map(i=>i.descriptor.id)));renderReadiness(result,$('reviewResults')); ",
+      "const b=await bundle(),result=review(draft,new Set(b.images.map(i=>i.descriptor.id)));$('reviewResults').replaceChildren(el('h3','Errors'),...result.errors.map(t=>el('p',t)),el('h3','Suggestions / author review'),...result.suggestions.map(t=>el('p',t)),el('p',result.notice));"
+    ]
+  ],
+  "pattern-creator.html": [
+    [
+      "Check draft &amp; publication readiness</button>",
+      "Check draft structure</button>"
+    ],
+    [
+      "<div id=\"reviewResults\" role=\"status\" aria-live=\"polite\" aria-atomic=\"true\"></div>",
+      "<div id=\"reviewResults\" role=\"status\"></div>"
+    ]
+  ],
+  "assets/publisher/layout.mjs": [
+    [
+      "import {chartTextContrast} from './contrast.mjs';\nimport {graphContentChecks} from '../creator/publication-readiness.mjs';",
+      "import {chartTextContrast} from './contrast.mjs';"
+    ],
+    [
+      " const content=await graphContentChecks(d);errors.push(...content.errors.map(issue=>issue.message));\n",
+      " if(d.meta.designer.length>120)errors.push('Shorten the designer name to 120 characters for the publication header and footer.');if(!d.meta.designer.trim())errors.push('Add the designer name to a new reviewed snapshot.');if(!d.meta.description.trim())errors.push('Add a pattern description to a new reviewed snapshot.');\n if(!d.pieces.some(p=>p.sections.some(sec=>sec.steps.length)))errors.push('Add written instructions and freeze a new reviewed snapshot.');\n const c=d.chart;if(c){if(await digest(jsonBytes({data:c.data,yarn:c.yarn}))!==c.fingerprint)errors.push('The reviewed chart fingerprint does not match its content.');if(!['ltr','rtl'].includes(c.data.workDirection?.first)||typeof c.data.workDirection?.alternate!=='boolean')errors.push('Review chart row directions and freeze a new snapshot.');if(c.data.palette.some(p=>!p.symbol.trim()||p.symbol.length>2))errors.push('Use one or two readable characters for each chart symbol before freezing.');if(new Set(c.data.palette.map(p=>p.symbol)).size!==c.data.palette.length)errors.push('Give each chart color a distinct symbol before freezing.');}\n"
+    ],
+    [
+      " warnings.push(...content.warnings.map(issue=>issue.message));",
+      " if(d.chart?.data.rows*d.chart?.data.cols>15000)warnings.push('This large chart will be tiled across multiple numbered pages. Print at Actual size.');"
+    ]
+  ]
+};
+// Exact Report #256 presentation-only Publisher recovery additions.
+const approvedPublisherRecoveryChanges = {
+  "assets/publisher/ui.mjs": [
+    [
+      "import {sanitizePhoto} from './images.mjs';\nimport {renderPreflight,renderFailure} from './recovery.mjs';",
+      "import {sanitizePhoto} from './images.mjs';"
+    ],
+    [
+      "function messages(result){renderPreflight(result,$('preflight'));}",
+      "function messages(result){$('preflight').replaceChildren();for(const [key,title]of [['errors','Correct before exporting'],['warnings','Warnings'],['recommendations','Author review']])if(result[key].length){$('preflight').append(el('h3',title));for(const message of result[key]){const p=el('p',message);p.className=key==='errors'?'error':key==='warnings'?'warning':'';$('preflight').append(p);}}}"
+    ],
+    [
+      "function invalidate(){$('preflight').replaceChildren();$('recovery').replaceChildren();$('exportStatus').className='';job++;",
+      "function invalidate(){job++;"
+    ],
+    [
+      "$('exportStatus').className='error';renderFailure(e.message,$('recovery'));}}finally",
+      "$('exportStatus').className='error';}}finally"
+    ],
+    [
+      "}catch(e){$('snapshotSummary').textContent=e.message;renderFailure(e.message,$('recovery'));}})();",
+      "}catch(e){$('snapshotSummary').textContent=e.message;}})();"
+    ]
+  ]
+};
+// Exact Report #258 late-cancellation guards/cleanup; historical fingerprints stay unchanged.
+const approvedLateCancellationChanges = {
+  "assets/publisher/ui.mjs": [
+    [
+      "job++;previewTask?.cancel();previewTask=null;cancelGeneration?.();",
+      "job++;cancelGeneration?.();"
+    ],
+    [
+      "async function abandonPreview(task){await task.destroy();if(loadingTask===task){loadingTask=null;pdf=null;$('previousPage').disabled=$('nextPage').disabled=true;}}\nasync function renderPage(token=job){if(!pdf)return;previewTask?.cancel();const currentPdf=pdf,currentPage=page,p=await currentPdf.getPage(currentPage);if(token!==job)return;const viewport=p.getViewport({scale:1.25}),canvas=$('pdfPreview');canvas.width=viewport.width;canvas.height=viewport.height;const task=p.render({canvasContext:canvas.getContext('2d'),viewport});previewTask=task;try{await task.promise;}catch(e){if(e.name!=='RenderingCancelledException')throw e;return;}if(token!==job)return;const text=await p.getTextContent();if(token!==job)return;$('pageText').textContent=text.items.map(x=>x.str+(x.hasEOL?'\\n':' ')).join('');$('pageNumber').textContent=currentPage+' / '+currentPdf.numPages;$('previousPage').disabled=currentPage===1;$('nextPage').disabled=currentPage===currentPdf.numPages;}",
+      "async function renderPage(){if(!pdf)return;previewTask?.cancel();const p=await pdf.getPage(page),viewport=p.getViewport({scale:1.25}),canvas=$('pdfPreview');canvas.width=viewport.width;canvas.height=viewport.height;previewTask=p.render({canvasContext:canvas.getContext('2d'),viewport});try{await previewTask.promise;}catch(e){if(e.name!=='RenderingCancelledException')throw e;return;}const text=await p.getTextContent();$('pageText').textContent=text.items.map(x=>x.str+(x.hasEOL?'\\n':' ')).join('');$('pageNumber').textContent=page+' / '+pdf.numPages;$('previousPage').disabled=page===1;$('nextPage').disabled=page===pdf.numPages;}"
+    ],
+    [
+      "const check=await preflight(snapshot,records,options,coverage);if(job!==token)return;messages(check);",
+      "const check=await preflight(snapshot,records,options,coverage);messages(check);"
+    ],
+    [
+      "const next=await nextTask.promise;if(job!==token){await abandonPreview(nextTask);return;}",
+      "const next=await nextTask.promise;if(job!==token){await nextTask.destroy();return;}"
+    ],
+    [
+      "const previousTask=loadingTask;loadingTask=null;pdf=null;await previousTask?.destroy();if(job!==token){await abandonPreview(nextTask);return;}loadingTask=nextTask;",
+      "await loadingTask?.destroy();loadingTask=nextTask;"
+    ],
+    [
+      "page=1;await renderPage(token);if(job!==token){await abandonPreview(nextTask);return;}const receipt=",
+      "page=1;await renderPage();const receipt="
+    ],
+    [
+      "outputSha256:await digest(bytes)};if(job!==token){await abandonPreview(nextTask);return;}artifact={bytes,receipt};",
+      "outputSha256:await digest(bytes)};artifact={bytes,receipt};"
+    ]
+  ]
+};
+const approvedGarmentChanges=require('./garment-preservation-allowances.json');
 function normalizeApprovedUpdates(file, content) {
+  for(const [current,previous] of approvedGarmentChanges[file]||[]){
+    assert.equal(content.split(current).length-1,1,file+': Garment block must occur exactly once');
+    content=content.replace(current,previous);
+  }
+  for (const [current, previous] of approvedLateCancellationChanges[file] || []) {
+    assert.equal(content.split(current).length - 1, 1, file + ': late-cancellation block must occur exactly once');
+    content = content.replace(current, previous);
+  }
+  for (const [current, previous] of approvedPublisherRecoveryChanges[file] || []) {
+    assert.equal(content.split(current).length - 1, 1, file + ': Publisher recovery block must occur exactly once');
+    content = content.replace(current, previous);
+  }
+  for (const [current, previous] of approvedReadinessChanges[file] || []) {
+    assert.equal(content.split(current).length - 1, 1, file + ': readiness block must occur exactly once');
+    content = content.replace(current, previous);
+  }
   for (const [current, previous] of approvedUpdateChanges[file] || []) {
     assert.equal(content.split(current).length - 1, 1,
       file + ': approved update-safety block must occur exactly once');
@@ -77,4 +206,35 @@ test('normalization retains every byte outside the approved blocks', () => {
     assert.notEqual(crypto.createHash('sha256').update(changed).digest('hex'),
       crypto.createHash('sha256').update(baseline).digest('hex'), file);
   }
+});
+
+test('readiness normalization rejects missing, altered and duplicated guidance blocks', () => {
+  for (const [file, edits] of Object.entries(approvedReadinessChanges)) {
+    const content=fs.readFileSync(path.join(__dirname,'..',file),'utf8').replaceAll('\r\n','\n');
+    for (const [current] of edits) for (const replacement of ['',current+current,current.replace(/[^\s]/,'!')]) {
+      assert.throws(()=>normalizeApprovedUpdates(file,content.replace(current,replacement)),/exactly once/,file);
+    }
+  }
+});
+
+test('Publisher recovery normalization rejects missing, changed and duplicated presentation blocks',()=>{
+  for(const [file,edits]of Object.entries(approvedPublisherRecoveryChanges)){
+    const content=fs.readFileSync(path.join(__dirname,'..',file),'utf8').replaceAll('\r\n','\n');
+    for(const [current]of edits)for(const replacement of ['',current+current,current.replace(/[^\s]/,'!')])assert.throws(()=>normalizeApprovedUpdates(file,content.replace(current,replacement)),/exactly once/,file);
+  }
+});
+
+test('late-cancellation normalization rejects missing, altered and duplicated guard blocks',()=>{
+  for(const [file,edits]of Object.entries(approvedLateCancellationChanges)){
+    const content=fs.readFileSync(path.join(__dirname,'..',file),'utf8').replaceAll('\r\n','\n');
+    for(const [current]of edits)for(const replacement of ['',current+current,current.replace(/[^\s]/,'!')])assert.throws(()=>normalizeApprovedUpdates(file,content.replace(current,replacement)),/exactly once/,file);
+  }
+});
+
+test('Garment normalization rejects missing, altered, duplicated and unrelated changes',()=>{
+ for(const [file,edits]of Object.entries(approvedGarmentChanges)){
+  const content=fs.readFileSync(path.join(__dirname,'..',file),'utf8').replaceAll('\r\n','\n');
+  for(const [current]of edits)for(const replacement of ['',current+current,current.replace(/[^\s]/,'!')])assert.throws(()=>normalizeApprovedUpdates(file,content.replace(current,replacement)),/exactly once/,file);
+  assert.notEqual(normalizeApprovedUpdates(file,content+'// unapproved change'),normalizeApprovedUpdates(file,content));
+ }
 });

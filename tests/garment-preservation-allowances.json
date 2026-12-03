@@ -1,0 +1,98 @@
+{
+  "assets/publisher/layout.mjs": [
+    [
+      " }\n if(hasPhotos){content.push",
+      " if(hasPhotos){content.push"
+    ],
+    [
+      " if(d.chart){const c=d.chart.data;content.push({...heading(garment?'Supplementary reviewed chart appendix':'Reviewed colorwork chart')",
+      " const c=d.chart.data;content.push({...heading('Reviewed colorwork chart')"
+    ],
+    [
+      "if(garment&&t.attachments.includes('chart'))content.push(para('See supplementary reviewed chart appendix.',{fontSize:10}));const refs=t.attachments.filter",
+      "const refs=t.attachments.filter"
+    ],
+    [
+      "if(garment?!!t.sizeValues[size.id]?.trim():!!t.sizeValues[size.id])content.push",
+      "if(t.sizeValues[size.id])content.push"
+    ],
+    [
+      "para((garment?'Author-entered shared stitch count (not size-specific): ':'Author-confirmed stitch count: ')+t.count",
+      "para('Author-confirmed stitch count: '+t.count"
+    ],
+    [
+      "content.push(heading(sec.title,2));if(garment&&sec.attachments.includes('chart'))content.push(para('See supplementary reviewed chart appendix.',{fontSize:10}));const sectionPhotos",
+      "content.push(heading(sec.title,2));const sectionPhotos"
+    ],
+    [
+      " if(garment&&!d.sizes.length)content.push(heading('Sizing and fit — author review'),para('No sizes were entered. Review the authored sizing, measurements and fit; no size or grading is inferred.'));\n if(options.contents)content.push",
+      " if(options.contents)content.push"
+    ],
+    [
+      "['technique',garment?'Construction, assembly and finishing':'Colorwork and construction']",
+      "['technique','Colorwork and construction']"
+    ],
+    [
+      "para(garment?'GARMENT / WEARABLE CLASSIC (BETA)':'GRAPH / COLORWORK',{fontSize:10",
+      "para('GRAPH / COLORWORK',{fontSize:10"
+    ],
+    [
+      "const d=s.content,m=d.meta,[w,h]=PAGE[options.paper],width=w-88,content=[],hasPhotos=(options.photos||[]).length>0,garment=d.type==='garment';\n if(!templateFor(s))throw Error('Unsupported publication family.');",
+      "const d=s.content,m=d.meta,[w,h]=PAGE[options.paper],width=w-88,content=[],hasPhotos=(options.photos||[]).length>0;"
+    ],
+    [
+      " if(d.type==='garment'){\n  warnings.push(...garmentWarnings(d));\n  const omitted=new Set(d.pieces.flatMap(p=>p.sections.flatMap(sec=>[...sec.attachments,...sec.steps.flatMap(t=>t.attachments)])).filter(id=>id!=='chart'&&d.images.some(i=>i.id===id)&&!selected.includes(id)));\n  if(omitted.size)warnings.push(omitted.size+' referenced photograph(s) are not selected for publication. Their references and bytes will be omitted; review the written instructions.');\n  // Verify all frozen authoring assets, including unselected photographs.\n  for(const desc of d.images){const rec=records.find(i=>i.descriptor.id===desc.id);if(!rec||rec.blob.size!==desc.size||await digest(await rec.blob.arrayBuffer())!==desc.hash)errors.push('An authoring photograph failed its integrity check. Restore a complete backup, even if the photo is not selected.');}\n }\n const supported=new Set(coverage)",
+      " const supported=new Set(coverage)"
+    ],
+    [
+      "if(!options.confirmed)errors.push(d.type==='garment'?'Confirm the frozen garment sizes, measurements, materials, instructions, counts, assembly, selected photos and optional chart.':'Confirm the frozen text, chart directions, legend and author-provided colorwork information.');",
+      "if(!options.confirmed)errors.push('Confirm the frozen text, chart directions, legend and author-provided colorwork information.');"
+    ],
+    [
+      "if(!templateFor(s))errors.push('Choose a Graph / Colorwork or Garment / Wearable snapshot. Amigurumi publication is not supported.');",
+      "if(d.type!=='graph')errors.push('Choose a Graph / Colorwork snapshot for this first template.');"
+    ],
+    [
+      "import {graphContentChecks} from '../creator/publication-readiness.mjs';\nimport {garmentWarnings} from '../creator/garment-review.mjs';",
+      "import {graphContentChecks} from '../creator/publication-readiness.mjs';"
+    ],
+    [
+      "export const GARMENT_TEMPLATE='garment-classic/1.0.0';\nexport const GARMENT_CONFIRMATION='I reviewed sizes and measurements, gauge and materials, construction instructions, shared counts and size-specific text, assembly and finishing, selected photographs and any supplementary chart. Automatic checks do not certify fit, stitch arithmetic, feasibility, assembly completeness or commercial rights.';\nexport function templateFor(s){return s?.content?.type==='graph'?TEMPLATE:s?.content?.type==='garment'?GARMENT_TEMPLATE:null;}\nexport const MAX_BYTES=18000000;",
+      "export const MAX_BYTES=18000000;"
+    ]
+  ],
+  "assets/publisher/worker.js": [
+    [
+      "postMessage({bytes:bytes.buffer,pages:pages.length,template:templateFor(data.snapshot),renderer:RENDERER}",
+      "postMessage({bytes:bytes.buffer,pages:pages.length}"
+    ],
+    [
+      "const {definition,MAX_BYTES,templateFor,RENDERER}=await import('./layout.mjs');",
+      "const {definition,MAX_BYTES}=await import('./layout.mjs');"
+    ]
+  ],
+  "assets/publisher/ui.mjs": [
+    [
+      "records=bundle.images;$('templateName').textContent=snapshot.content.type==='garment'?'Garment / Wearable Classic (Beta)':snapshot.content.type==='graph'?'Graph / Colorwork template':'Unsupported publication family';if(snapshot.content.type==='garment')$('confirmationText').textContent=GARMENT_CONFIRMATION;coverage=",
+      "records=bundle.images;coverage="
+    ],
+    [
+      "template:result.template,renderer:result.renderer",
+      "template:TEMPLATE,renderer:RENDERER"
+    ],
+    [
+      "if(result.template!==templateFor(snapshot)||result.renderer!==RENDERER)throw Error('Rendered template identity mismatch. No export was accepted.');const bytes=new Uint8Array(result.bytes);",
+      "const bytes=new Uint8Array(result.bytes);"
+    ],
+    [
+      "preflight,suggestedFilename,templateFor,GARMENT_CONFIRMATION,RENDERER",
+      "preflight,suggestedFilename,TEMPLATE,RENDERER"
+    ]
+  ],
+  "pattern-creator.html": [
+    [
+      "supports Graph / Colorwork and Garment / Wearable Classic PDFs (Beta) from reviewed frozen snapshots.",
+      "supports Graph / Colorwork PDFs from reviewed frozen snapshots."
+    ]
+  ]
+}

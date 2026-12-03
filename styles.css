@@ -136,9 +136,9 @@
 .guide-dock{padding:14px;border:1px solid #cfc1df;border-radius:14px;background:#fcfaff}.guide-dock[hidden]{display:none}.guide-dock .guide-head h2{font-size:1.05rem}.guide-dock .guide-current{padding:10px;font-size:1rem;margin:8px 0}.guide-dock .guide-row-stripe{height:20px;margin-top:10px}.guide-dock .guide-buttons{margin:8px 0;gap:8px}.guide-dock .guide-buttons .button{min-height:44px;font-size:.8rem}.guide-dock .guide-next{min-height:0}
 .help-button{border:1px solid #b3a0ca;border-radius:50%;background:#fff;color:#63438e;min-width:28px;min-height:28px;margin-left:7px;font-weight:bold;vertical-align:middle}.context-help{background:#f1eafa;border-left:3px solid #8661bb;padding:12px;margin:8px 0;line-height:1.5;font-size:.82rem;color:#443454}.guide-link{font-size:.78rem;color:#63438e}
 .help-button{flex:0 0 auto;align-self:flex-start;width:28px;height:28px;padding:0}.settings-card{display:flex;flex-direction:column;gap:12px;break-inside:avoid}.inspector{align-items:start}.context-help[hidden]{display:none}
-@media(min-width:921px) and (max-width:1450px){.layout{grid-template-columns:180px minmax(0,1fr)}.inspector{grid-column:1/-1;height:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.inspector>.section-divider{display:none}}
+
 @media(max-width:640px){.dual-charts{grid-template-columns:1fr}.overview-wrap{height:230px;min-height:230px}.dual-charts .canvas-wrap{height:50svh}.guide-head{flex-wrap:wrap}}
-@media(min-width:921px) and (max-width:1450px){.inspector{display:block;columns:3;column-gap:20px}.inspector>.inspector-section,.inspector>.settings-card{break-inside:avoid;margin-bottom:20px}.inspector>.context-help{break-inside:avoid}}
+
 @media(min-width:641px) and (max-width:920px){.settings-card{grid-column:1/-1}}
 .working-chart-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;margin-bottom:8px}.working-chart-heading h2{margin:0}.chart-layout-switch{display:inline-flex;border:1px solid #b9a7d0;border-radius:10px;padding:3px;background:#eee7f7;gap:3px}.chart-layout-switch button{border:1px solid transparent;border-radius:7px;padding:6px 11px;min-height:44px;background:transparent;color:#554269;font-weight:700}.chart-layout-switch button[aria-pressed=true]{background:#6955a5;color:white;box-shadow:0 1px 3px #42315330}.chart-layout-switch button:focus-visible{outline:3px solid #b8a4e8;outline-offset:2px}.dual-charts.single-chart{grid-template-columns:minmax(0,1fr)}.chart-pane[hidden]{display:none}
 
@@ -573,3 +573,37 @@ body:is([data-studio-mode="create"],[data-studio-mode="crochet"],.crochet-view) 
 #studioUpdateProgress{margin:1rem;overflow-wrap:anywhere}#studioUpdateProgress .actions{display:flex;flex-wrap:wrap;gap:.6rem}#studioUpdateProgress button{white-space:normal;min-height:44px;max-width:100%}.windows-release-notes{white-space:pre-wrap}
 
 #studioBuildBadge{white-space:normal;overflow-wrap:anywhere;max-width:100%}#updateAvailable{overflow-wrap:anywhere}#updateAvailable button{white-space:normal;max-width:100%;min-height:44px}
+
+/* Tablet workspace: keep Settings beside the chart, using existing panel toggles.
+   Narrow tablets already use the Projects drawer; phones keep their compact flow. */
+@media(min-width:641px) and (max-width:1450px){
+ body:not(.crochet-view):not(.hide-projects):not(.hide-settings) .layout{grid-template-columns:180px minmax(0,1fr) 290px}
+ body.hide-projects:not(.hide-settings):not(.crochet-view) .layout{grid-template-columns:minmax(0,1fr) 290px}
+ body:not(.crochet-view) .inspector{
+  grid-column:-2/-1;grid-row:1;display:block;columns:auto;min-width:0;
+  position:sticky;top:8px;align-self:start;height:calc(100vh - 16px);height:calc(100dvh - 16px);
+  max-height:calc(100dvh - 16px);overflow-y:auto;overflow-x:hidden;
+  padding-bottom:max(20px,env(safe-area-inset-bottom));
+ }
+ body:not(.crochet-view) .inspector.settings-customizing{scroll-padding-top:155px}
+ body:not(.crochet-view) .inspector .button{max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+ body:not(.crochet-view) .inspector .settings-section-toggle{overflow-wrap:anywhere}
+}
+@media(min-width:641px) and (max-width:920px){
+ body:not(.crochet-view):not(.hide-projects):not(.hide-settings) .layout,
+ body.hide-projects:not(.hide-settings):not(.crochet-view) .layout{grid-template-columns:minmax(0,1fr) 280px}
+ body:not(.crochet-view) .workspace{grid-column:1;grid-row:1}
+ body:not(.crochet-view) .inspector{border-left:1px solid #ece8f0;border-top:0}
+ body.hide-settings:not(.crochet-view) .layout{grid-template-columns:minmax(0,1fr)}
+}
+
+@media(min-width:641px) and (max-width:1450px){
+ .topbar{height:auto;min-height:74px;flex-wrap:wrap;padding:12px 16px}
+ .topbar .header-right{max-width:100%;flex-wrap:wrap}
+}
+
+@media(max-width:640px){
+ .topbar{height:auto;min-height:64px;flex-wrap:wrap;padding:8px 12px}
+ .topbar .app-navigation,.topbar .header-right{min-width:0;max-width:100%;flex-wrap:wrap}
+ .topbar .workspace-link{max-width:100%}
+}

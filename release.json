@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "web": {
-    "version": "2.7.2",
-    "notes": "Windows and website update improvements: save checks before applying updates, verified Windows staging, clearer update notices and offline-ready reopening. Back up each kind of work before updating."
+    "version": "2.8.0",
+    "notes": "Pattern Creator and PDF Publisher Beta: safer save-before-navigation, Graph readiness guidance, recovery and cancellation, plus Garment/Wearable Classic PDFs with authored sizes, construction instructions, selected photographs and an optional reviewed chart. Windows and website only; Android remains v2.7.1/code34."
   },
   "ios": null,
-  "version": "2.7.2",
-  "notes": "Windows and website update improvements: save checks before applying updates, verified Windows staging, clearer update notices and offline-ready reopening. Back up each kind of work before updating."
+  "version": "2.8.0",
+  "notes": "Pattern Creator and PDF Publisher Beta: safer save-before-navigation, Graph readiness guidance, recovery and cancellation, plus Garment/Wearable Classic PDFs with authored sizes, construction instructions, selected photographs and an optional reviewed chart. Windows and website only; Android remains v2.7.1/code34."
 }
